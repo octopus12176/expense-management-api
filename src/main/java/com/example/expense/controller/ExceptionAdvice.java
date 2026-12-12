@@ -10,12 +10,30 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/**
+ * REST API全体の例外ハンドリングを行うアドバイスクラス。
+ * <p>
+ * RFC 9457 Problem Detailsフォーマットに基づいてエラーレスポンスを統一する。
+ * 各例外型に対応するハンドラメソッドを定義し、適切なHTTPステータスコードを返す
+ * </p>
+ */
 @RestControllerAdvice
 public class ExceptionAdvice {
 
+    /**
+     * Bean Validationの入力値検証エラーを処理。
+     * <p>
+     * HTTP 400 Bad Requestで返却。エラーメッセージには検証失敗したフィールドと理由を集約
+     * </p>
+     *
+     * @param 例外 MethodArgumentNotValidException
+     * @param リクエスト HttpServletRequest
+     * @return HTTP 400 + Problem Detail形式のレスポンス
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleValidationError(
             MethodArgumentNotValidException e, HttpServletRequest request) {
+        // 複数の検証エラーがある場合、フィールド名とメッセージをカンマ区切りで結合
         String detail = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + ", " + b)
@@ -29,6 +47,16 @@ public class ExceptionAdvice {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
+    /**
+     * 経費が見つからない場合の例外を処理。
+     * <p>
+     * HTTP 404 Not Foundで返却
+     * </p>
+     *
+     * @param 例外 ExpenseNotFoundException
+     * @param リクエスト HttpServletRequest
+     * @return HTTP 404 + Problem Detail形式のレスポンス
+     */
     @ExceptionHandler(ExpenseNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleExpenseNotFound(
             ExpenseNotFoundException e, HttpServletRequest request) {
@@ -40,6 +68,16 @@ public class ExceptionAdvice {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 
+    /**
+     * 無効な状態遷移を試みた場合の例外を処理。
+     * <p>
+     * HTTP 409 Conflictで返却。ビジネスルール違反を示す
+     * </p>
+     *
+     * @param 例外 InvalidStateTransitionException
+     * @param リクエスト HttpServletRequest
+     * @return HTTP 409 + Problem Detail形式のレスポンス
+     */
     @ExceptionHandler(InvalidStateTransitionException.class)
     public ResponseEntity<ProblemDetail> handleInvalidStateTransition(
             InvalidStateTransitionException e, HttpServletRequest request) {
@@ -51,6 +89,17 @@ public class ExceptionAdvice {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
+    /**
+     * 予期しない例外をキャッチした場合のフォールバックハンドラ。
+     * <p>
+     * HTTP 500 Internal Server Errorで返却。詳細メッセージは隠蔽し、
+     * 一般的なメッセージを返す
+     * </p>
+     *
+     * @param 例外 Exception
+     * @param リクエスト HttpServletRequest
+     * @return HTTP 500 + Problem Detail形式のレスポンス
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleGeneralException(
             Exception e, HttpServletRequest request) {
