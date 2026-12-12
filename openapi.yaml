@@ -1,0 +1,458 @@
+openapi: 3.1.0
+info:
+  title: Expense Management API
+  version: 1.0.0
+  description: REST API for expense management with workflow state transitions
+  contact:
+    name: Development Team
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development environment
+  - url: http://localhost:8080/api
+    description: API base path (alternative)
+
+tags:
+  - name: Expenses
+    description: Operations related to expense management
+
+paths:
+  /api/expenses:
+    post:
+      tags:
+        - Expenses
+      summary: Create a new expense
+      description: Create a new expense record in DRAFT status
+      operationId: createExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+            examples:
+              example1:
+                summary: Transportation expense
+                value:
+                  amount: "1500.50"
+                  category: "交通費"
+                  description: "Train fare"
+      responses:
+        '201':
+          description: Expense created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+              examples:
+                example1:
+                  summary: Created expense
+                  value:
+                    id: 1
+                    amount: "1500.50"
+                    category: "交通費"
+                    description: "Train fare"
+                    status: "DRAFT"
+                    createdAt: "2026-12-12T10:30:00Z"
+                    updatedAt: "2026-12-12T10:30:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/expenses/{id}:
+    get:
+      tags:
+        - Expenses
+      summary: Get expense by ID
+      description: Retrieve a single expense by its ID
+      operationId: getExpense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+            example: 1
+      responses:
+        '200':
+          description: Expense retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      tags:
+        - Expenses
+      summary: Update an expense
+      description: Update expense details. Only available for DRAFT status
+      operationId: updateExpense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExpenseRequest'
+      responses:
+        '200':
+          description: Expense updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags:
+        - Expenses
+      summary: Delete an expense
+      description: Delete an expense. Only available for DRAFT or REJECTED status
+      operationId: deleteExpense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Expense deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/expenses/{id}/submit:
+    post:
+      tags:
+        - Expenses
+      summary: Submit an expense for approval
+      description: Transition expense status from DRAFT to SUBMITTED
+      operationId: submitExpense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Expense submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/expenses/{id}/approve:
+    post:
+      tags:
+        - Expenses
+      summary: Approve an expense
+      description: Transition expense status from SUBMITTED to APPROVED. After approval, the expense becomes immutable
+      operationId: approveExpense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Expense approved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/expenses/{id}/reject:
+    post:
+      tags:
+        - Expenses
+      summary: Reject an expense
+      description: Transition expense status from SUBMITTED to REJECTED
+      operationId: rejectExpense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Expense rejected successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/expenses/{id}/revert:
+    post:
+      tags:
+        - Expenses
+      summary: Revert expense to DRAFT status
+      description: Transition expense status from REJECTED back to DRAFT for resubmission
+      operationId: revertExpenseToDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Expense ID
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Expense reverted to DRAFT successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    ExpenseStatus:
+      type: string
+      enum:
+        - DRAFT
+        - SUBMITTED
+        - APPROVED
+        - REJECTED
+      description: Status of the expense
+      example: DRAFT
+
+    Money:
+      type: string
+      pattern: '^\d+(\.\d{1,2})?$'
+      description: Amount in decimal format with up to 2 decimal places
+      example: "1500.50"
+
+    CreateExpenseRequest:
+      type: object
+      required:
+        - amount
+        - category
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Expense amount (> 0, max 999,999,999.99)
+        category:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Expense category
+          example: "交通費"
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional expense description
+          example: "Train fare to Tokyo"
+
+    UpdateExpenseRequest:
+      type: object
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Expense amount (> 0, max 999,999,999.99)
+        category:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Expense category
+          example: "交通費"
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional expense description
+          example: "Train fare to Tokyo"
+      description: Update request for expense (all fields optional, but at least one must be provided for a valid update)
+
+    ExpenseResponse:
+      type: object
+      required:
+        - id
+        - amount
+        - category
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier
+          example: 1
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Expense amount
+        category:
+          type: string
+          description: Expense category
+          example: "交通費"
+        description:
+          type: string
+          nullable: true
+          description: Expense description
+          example: "Train fare"
+        status:
+          $ref: '#/components/schemas/ExpenseStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp in UTC (ISO 8601)
+          example: "2026-12-12T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp in UTC (ISO 8601)
+          example: "2026-12-12T10:30:00Z"
+
+    ProblemDetail:
+      type: object
+      required:
+        - type
+        - status
+        - title
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI reference identifying the problem type
+          example: "about:blank"
+        status:
+          type: integer
+          description: HTTP status code
+          example: 400
+        title:
+          type: string
+          description: Short summary of the problem
+          example: "Invalid Input"
+        detail:
+          type: string
+          description: Detailed explanation of the problem
+          example: "Amount must be greater than 0"
+        instance:
+          type: string
+          format: uri-reference
+          description: URI reference for the specific problem occurrence
+          example: "/api/expenses"
+
+  responses:
+    BadRequest:
+      description: Invalid request body or parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            invalidAmount:
+              summary: Invalid amount
+              value:
+                type: "about:blank"
+                status: 400
+                title: "Bad Request"
+                detail: "Amount must be greater than 0"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            expenseNotFound:
+              summary: Expense not found
+              value:
+                type: "about:blank"
+                status: 404
+                title: "Not Found"
+                detail: "Expense with id 999 not found"
+
+    Conflict:
+      description: Invalid state transition or business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            invalidStateTransition:
+              summary: Invalid state transition
+              value:
+                type: "about:blank"
+                status: 409
+                title: "Invalid State Transition"
+                detail: "Cannot update expense with status APPROVED"
+
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            unexpectedError:
+              summary: Unexpected error
+              value:
+                type: "about:blank"
+                status: 500
+                title: "Internal Server Error"
+                detail: "An unexpected error occurred"
