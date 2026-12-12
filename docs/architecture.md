@@ -576,6 +576,7 @@ public class ExceptionAdvice {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
         problem.setTitle("不正なリクエスト");
         problem.setDetail(detail);
+        problem.setType(URI.create("about:blank"));
         problem.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
@@ -594,7 +595,7 @@ public class ExceptionAdvice {
 - `@RestControllerAdvice`: グローバル例外ハンドラー
 - `@ExceptionHandler`: 特定の例外に対応するハンドラーメソッド
 - `ProblemDetail.forStatus()`: RFC 9457準拠のレスポンス生成。Spring Framework 7の`ProblemDetail`はsetterで値を設定する（`withTitle()`等のメソッドは存在しない）
-- `type`は`ProblemDetail`の標準フィールドで、未設定時は`about:blank`となる。現在の実装は`setProperty("type", "about:blank")`も呼んでいるが、標準フィールドと重複するため削除を検討中（未解決）
+- `type`は`ProblemDetail`の標準フィールド。Spring Framework 7では初期値がnullでJSONに出力されないため、OpenAPIの必須項目を満たすよう`setType(URI.create("about:blank"))`で明示的に設定する。`setProperty("type", ...)`は拡張プロパティとして扱われ標準フィールドと重複するため使用しない
 
 ---
 

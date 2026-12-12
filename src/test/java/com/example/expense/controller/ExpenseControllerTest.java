@@ -83,8 +83,10 @@ class ExpenseControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("about:blank"))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.title").value("不正なリクエスト"))
+                .andExpect(jsonPath("$.instance").value("/api/expenses"))
                 .andExpect(jsonPath("$.detail").value(containsString("金額は必須です")));
 
         verifyNoInteractions(expenseService);

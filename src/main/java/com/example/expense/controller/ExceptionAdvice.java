@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ExceptionAdvice {
 
+    // Spring Framework 7ではProblemDetail.typeの初期値がnullでJSONに出力されないため、明示的に設定する
+    private static final java.net.URI BLANK_TYPE = java.net.URI.create("about:blank");
+
     /**
      * Bean Validationの入力値検証エラーを処理。
      * <p>
@@ -42,8 +45,8 @@ public class ExceptionAdvice {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
         problem.setTitle("不正なリクエスト");
         problem.setDetail(detail);
+        problem.setType(BLANK_TYPE);
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
-        problem.setProperty("type", "about:blank");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
@@ -63,8 +66,8 @@ public class ExceptionAdvice {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
         problem.setTitle("リソースが見つかりません");
         problem.setDetail(e.getMessage());
+        problem.setType(BLANK_TYPE);
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
-        problem.setProperty("type", "about:blank");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 
@@ -84,8 +87,8 @@ public class ExceptionAdvice {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
         problem.setTitle("無効な状態遷移");
         problem.setDetail(e.getMessage());
+        problem.setType(BLANK_TYPE);
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
-        problem.setProperty("type", "about:blank");
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
@@ -106,8 +109,8 @@ public class ExceptionAdvice {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
         problem.setTitle("サーバー内部エラー");
         problem.setDetail("予期しないエラーが発生しました");
+        problem.setType(BLANK_TYPE);
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
-        problem.setProperty("type", "about:blank");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
     }
 }
