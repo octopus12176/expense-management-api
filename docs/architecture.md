@@ -40,7 +40,7 @@
 ### 2.2 設計原則
 
 - **責任分離**: 各レイヤーは明確に異なる責任を持つ
-- **依存性の注入**: Spring Frameworkの`@Autowired`で依存性を管理
+- **依存性の注入**: コンストラクタインジェクション（Lombokの`@RequiredArgsConstructor`）で依存性を管理
 - **トランザクション管理**: サービス層で`@Transactional`を使用
 - **例外処理**: グローバルな例外ハンドラーで統一的に処理
 - **ステートレス設計**: 各操作は独立し、前の操作に依存しない
@@ -202,15 +202,25 @@ public class ExpenseService {
     // 新規作成
     @Transactional
     public Expense createExpense(CreateExpenseRequest request) {
-        // 入力値検証（Controller層で@Validで実施）
-        Expense expense = new Expense(
-                request.getAmount(),
-                request.getCategory(),
-                request.getDescription()
-        );
-        expense.setCreatedAt(LocalDateTime.now(clock));
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        // 入力値検証（Controller層で@Validで実施。範囲チェックは丸め前の値に対して行われる）
+        Expense expense = new Expense();
+        expense.setAmount(roundAmount(request.getAmount()));
+        expense.setCategory(request.getCategory());
+        expense.setDescription(request.getDescription());
+        LocalDateTime now = now();  // createdAtとupdatedAtを同一時刻にする
+        expense.setCreatedAt(now);
+        expense.setUpdatedAt(now);
         return repository.save(expense);
+    }
+
+    // 要件定義3.2: 小数第3位以下は銀行丸め（HALF_EVEN）
+    private static BigDecimal roundAmount(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_EVEN);
+    }
+
+    // UTCのClockから取得し、秒単位に切り捨てる（12.4参照）
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     }
 
     // 取得
@@ -233,7 +243,7 @@ public class ExpenseService {
         
         // 編集可能フィールドの更新
         if (request.getAmount() != null) {
-            expense.setAmount(request.getAmount());
+            expense.setAmount(roundAmount(request.getAmount()));
         }
         if (request.getCategory() != null) {
             expense.setCategory(request.getCategory());
@@ -242,7 +252,7 @@ public class ExpenseService {
             expense.setDescription(request.getDescription());
         }
         
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        expense.setUpdatedAt(now());
         return repository.save(expense);
     }
 
@@ -273,7 +283,7 @@ public class ExpenseService {
         }
         
         expense.setStatus(ExpenseStatus.SUBMITTED);
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        expense.setUpdatedAt(now());
         return repository.save(expense);
     }
 
@@ -288,7 +298,7 @@ public class ExpenseService {
         }
         
         expense.setStatus(ExpenseStatus.APPROVED);
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        expense.setUpdatedAt(now());
         return repository.save(expense);
     }
 
@@ -303,7 +313,7 @@ public class ExpenseService {
         }
         
         expense.setStatus(ExpenseStatus.REJECTED);
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        expense.setUpdatedAt(now());
         return repository.save(expense);
     }
 
@@ -318,7 +328,7 @@ public class ExpenseService {
         }
         
         expense.setStatus(ExpenseStatus.DRAFT);
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        expense.setUpdatedAt(now());
         return repository.save(expense);
     }
 }
@@ -402,6 +412,7 @@ public class Expense {
     @Column(nullable = false, length = 20)
     private ExpenseStatus status = ExpenseStatus.DRAFT;
 
+    // UTC。サービス層がClockを用いて設定する（12.4参照）
     @NotNull
     @Column(nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime createdAt;
@@ -409,22 +420,6 @@ public class Expense {
     @NotNull
     @Column(nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime updatedAt;
-
-    // JPA の自動生成フィールド更新
-    @PrePersist
-    protected void onCreate() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
-        if (updatedAt == null) {
-            updatedAt = LocalDateTime.now();
-        }
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = LocalDateTime.now();
-    }
 }
 ```
 
@@ -454,7 +449,7 @@ public enum ExpenseStatus {
 - `@NotNull`: Bean Validation で null チェック
 - `@DecimalMin/@DecimalMax`: 金額の範囲検証
 - `@Enumerated(EnumType.STRING)`: ステータスを文字列で保存
-- `@PrePersist/@PreUpdate`: JPA ライフサイクルフック（時刻自動更新）
+- 日時はJPAライフサイクルフック（`@PrePersist/@PreUpdate`）ではなく、サービス層がClockを用いて設定する（12.4参照）
 
 ---
 
@@ -519,9 +514,14 @@ public class ExpenseResponse {
         response.setCategory(expense.getCategory());
         response.setDescription(expense.getDescription());
         response.setStatus(expense.getStatus().name());
-        response.setCreatedAt(expense.getCreatedAt().toString());  // ISO 8601形式
-        response.setUpdatedAt(expense.getUpdatedAt().toString());
+        response.setCreatedAt(toUtcString(expense.getCreatedAt()));
+        response.setUpdatedAt(toUtcString(expense.getUpdatedAt()));
         return response;
+    }
+
+    // UTCのLocalDateTimeを「2026-12-12T10:30:00Z」形式で出力する
+    private static String toUtcString(LocalDateTime utcDateTime) {
+        return utcDateTime.atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 }
 ```
@@ -532,7 +532,7 @@ public class ExpenseResponse {
 - `@DecimalMin/@DecimalMax`: 金額範囲の検証
 - `from()`: エンティティ → DTO への変換メソッド
 - 金額はJSON では文字列（`toPlainString()`で精度損失防止）
-- 日時はISO 8601形式（`toString()`で自動）
+- 日時はUTCのISO 8601形式（`Z`付き）で出力する。`LocalDateTime.toString()`は`Z`が付かず、秒が0のとき秒も省略されるため使用しない
 
 ---
 
@@ -549,7 +549,7 @@ public class ExpenseResponse {
 // カスタム例外1: 経費が見つからない
 public class ExpenseNotFoundException extends RuntimeException {
     public ExpenseNotFoundException(Long id) {
-        super("Expense with id " + id + " not found");
+        super("経費ID " + id + " が見つかりません");
     }
 }
 
@@ -571,51 +571,21 @@ public class ExceptionAdvice {
         String detail = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + ", " + b)
-                .orElse("Validation failed");
-        
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ProblemDetail.forStatus(HttpStatus.BAD_REQUEST)
-                        .withTitle("Bad Request")
-                        .withDetail(detail)
-                        .withInstance(request.getRequestURI())
-                        .withProperty("type", "about:blank"));
+                .orElse("入力値の検証に失敗しました");
+
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+        problem.setTitle("不正なリクエスト");
+        problem.setDetail(detail);
+        problem.setType(URI.create("about:blank"));
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
     }
 
-    // リソース不在（404 Not Found）
-    @ExceptionHandler(ExpenseNotFoundException.class)
-    public ResponseEntity<ProblemDetail> handleExpenseNotFound(
-            ExpenseNotFoundException e, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ProblemDetail.forStatus(HttpStatus.NOT_FOUND)
-                        .withTitle("Not Found")
-                        .withDetail(e.getMessage())
-                        .withInstance(request.getRequestURI())
-                        .withProperty("type", "about:blank"));
-    }
-
-    // 状態遷移エラー（409 Conflict）
-    @ExceptionHandler(InvalidStateTransitionException.class)
-    public ResponseEntity<ProblemDetail> handleInvalidStateTransition(
-            InvalidStateTransitionException e, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ProblemDetail.forStatus(HttpStatus.CONFLICT)
-                        .withTitle("Invalid State Transition")
-                        .withDetail(e.getMessage())
-                        .withInstance(request.getRequestURI())
-                        .withProperty("type", "about:blank"));
-    }
-
-    // その他の予期しないエラー（500 Internal Server Error）
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ProblemDetail> handleGeneralException(
-            Exception e, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .withTitle("Internal Server Error")
-                        .withDetail("An unexpected error occurred")
-                        .withInstance(request.getRequestURI())
-                        .withProperty("type", "about:blank"));
-    }
+    // 以下のハンドラーも同じ形で、ステータス・タイトル・detailのみ異なる
+    // - ExpenseNotFoundException       → 404「リソースが見つかりません」、detail=例外メッセージ
+    // - InvalidStateTransitionException → 409「無効な状態遷移」、detail=例外メッセージ
+    // - Exception（予期しないエラー）    → 500「サーバー内部エラー」、detail=「予期しないエラーが発生しました」
+    //   （内部情報を漏らさないため、例外メッセージは返さない）
 }
 ```
 
@@ -624,7 +594,8 @@ public class ExceptionAdvice {
 - `RuntimeException` を継承（チェック例外は不使用）
 - `@RestControllerAdvice`: グローバル例外ハンドラー
 - `@ExceptionHandler`: 特定の例外に対応するハンドラーメソッド
-- `ProblemDetail.forStatus()`: RFC 9457準拠のレスポンス生成
+- `ProblemDetail.forStatus()`: RFC 9457準拠のレスポンス生成。Spring Framework 7の`ProblemDetail`はsetterで値を設定する（`withTitle()`等のメソッドは存在しない）
+- `type`は`ProblemDetail`の標準フィールド。Spring Framework 7では初期値がnullでJSONに出力されないため、OpenAPIの必須項目を満たすよう`setType(URI.create("about:blank"))`で明示的に設定する。`setProperty("type", ...)`は拡張プロパティとして扱われ標準フィールドと重複するため使用しない
 
 ---
 
@@ -664,7 +635,7 @@ public Expense submitExpense(Long id) {
     
     // ステータス更新
     expense.setStatus(ExpenseStatus.SUBMITTED);
-    expense.setUpdatedAt(LocalDateTime.now(clock));
+    expense.setUpdatedAt(now());
     
     // 保存
     return repository.save(expense);
@@ -718,7 +689,7 @@ Controller → Service → Repository → JPA
 public class AppConfig {
     @Bean
     public Clock clock() {
-        return Clock.systemDefaultZone();
+        return Clock.systemUTC();  // 日時はUTCで管理する（要件定義3.4）
     }
 }
 
@@ -848,7 +819,24 @@ public Expense getExpenseById(Long id) {
 - **テスト容易性**: Service層のテストが充実
 - **保守性**: ロジック集約で変更が容易
 
+### 12.4 日時の扱い
+
+- **採用**: 内部は`LocalDateTime`をUTCとして保持し、レスポンスでは`Z`付きのISO 8601（例: `2026-12-12T10:30:00Z`）で出力する（要件定義3.4）
+- **Clock**: `Clock.systemUTC()`をBean定義し、サービス層に注入する。テストでは`Clock.fixed(...)`を渡して時刻を固定する
+- **精度**: 秒単位に切り捨てる。OpenAPIの例に合わせ、レスポンスにマイクロ秒が出ないようにするため
+- **設定位置**: サービス層で設定する。createdAtとupdatedAtは同一の時刻を使う
+- **JPAライフサイクルフック（`@PrePersist/@PreUpdate`）を採用しない理由**: エンティティにClockを注入できず、テストで時刻を固定できない。また`@PreUpdate`がサービス層で設定したupdatedAtを上書きしてしまう
+- **代替案**: `Instant`/`OffsetDateTime`で保持する案。型でUTCを表現できる利点があるが、要件定義の「`LocalDateTime`（UTC）で管理」を優先した
+
+### 12.5 金額の丸め
+
+- **採用**: サービス層で`setScale(2, RoundingMode.HALF_EVEN)`により小数第2位へ銀行丸めする（要件定義3.2）
+- **範囲チェック**: 丸め前の入力値に対して、Bean Validation（`@DecimalMin/@DecimalMax`）で行う。例: `0.006`は丸めると`0.01`になるが400 Bad Request
+- **理由**: 入力値検証（Controller層の`@Valid`）と業務ルール（サービス層の丸め）の責務分担を保つため
+- **代替案**: 丸め後の値で範囲チェックする案。範囲チェックをサービス層に移す必要があり、入力値検証と業務ルールの境界が曖昧になるため採用しない
+
 ---
 
 **作成日**: 2026-12-12  
-**バージョン**: 1.0
+**更新日**: 2026-12-13（日時・金額丸めの設計判断を追記、コード例を実装に合わせて修正）  
+**バージョン**: 1.1

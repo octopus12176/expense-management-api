@@ -140,61 +140,36 @@ TDD（テスト駆動開発）に基づき、要件・仕様を起点として�
 | TC-C-008 | カテゴリ="a"×64 | ステータスコード201 | 境界値（最大64文字） |
 | TC-C-009 | カテゴリ="a"×65 | ステータスコード400 | 境界値（超過） |
 | TC-C-010 | 説明=null | ステータスコード201 | オプションフィールド |
+| TC-C-011 | 金額=100.125 / 100.135 | 100.12 / 100.14 に丸めて保存・返却 | 業務ルール（HALF_EVEN） |
+| TC-C-012 | 金額=0.006 | ステータスコード400（丸め前の値で範囲チェック） | 境界値（丸め前判定） |
+| TC-C-013 | 有効な入力 | createdAt/updatedAtが`Z`付き・秒までのISO 8601（例: `2026-12-13T10:30:00Z`） | 出力形式 |
+| TC-C-014 | 有効な入力 | createdAt=updatedAt=Clockの時刻（UTC） | Clock固定 |
+| TC-C-015 | 金額なし | ステータスコード400（「金額は必須です」） | 必須チェック |
+| TC-C-016 | カテゴリなし | ステータスコード400（「カテゴリは必須です」） | 必須チェック |
 
-#### テスト実装例（JUnit + AssertJ）
+#### テストレベルの割り当て
 
-```java
-@Test
-void createExpenseWithValidAmountAndCategory() {
-    // Given: 有効な金額とカテゴリ
-    CreateExpenseRequest request = new CreateExpenseRequest(
-            new BigDecimal("100.50"),
-            "交通費",
-            "Train fare"
-    );
-    
-    // When: 新規作成
-    Expense created = expenseService.createExpense(request);
-    
-    // Then: ステータスがDRAFTで作成されている
-    assertThat(created)
-            .isNotNull()
-            .hasFieldOrPropertyWithValue("status", ExpenseStatus.DRAFT)
-            .hasFieldOrPropertyWithValue("amount", new BigDecimal("100.50"))
-            .hasFieldOrPropertyWithValue("category", "交通費");
-}
+入力値検証はController層の`@Valid`、丸め・日時設定・DRAFT固定はサービス層の責務であるため、各テストケースを責務を持つ層で検証する。
 
-@Test
-void createExpenseWithInvalidAmount() {
-    // Given: 金額が0（無効）
-    CreateExpenseRequest request = new CreateExpenseRequest(
-            BigDecimal.ZERO,
-            "交通費",
-            null
-    );
-    
-    // When/Then: Bean Validation エラー（MethodArgumentNotValidException）
-    assertThatThrownBy(() -> expenseService.createExpense(request))
-            .isInstanceOf(ValidationException.class)
-            .hasMessageContaining("Amount must be greater than 0");
-}
+| ID | Service（Mockito） | Controller（@WebMvcTest） | 統合（@SpringBootTest） |
+|---|:---:|:---:|:---:|
+| TC-C-001 | ○ 入力値の設定・DRAFT | ○ 201・レスポンス変換 | ○ DB保存 |
+| TC-C-002, 003, 006, 007, 009, 015, 016 | - | ○ 400・Serviceが呼ばれない | - |
+| TC-C-004, 005 | - | ○ 201 | ○ DBの桁数（precision 11, scale 2）で保存可能 |
+| TC-C-008 | - | ○ | - |
+| TC-C-010 | ○ nullのまま保存 | ○ | - |
+| TC-C-011 | ○ パラメータ化テスト | - | ○ レスポンスが丸め後の値 |
+| TC-C-012 | - | ○ | - |
+| TC-C-013 | ○ 秒単位に切り捨て | ○ `Z`付きの出力形式 | - |
+| TC-C-014 | ○ | - | - |
 
-@Test
-void createExpenseAtMinimumBoundary() {
-    // Given: 最小有効値（0.01）
-    CreateExpenseRequest request = new CreateExpenseRequest(
-            new BigDecimal("0.01"),
-            "交通費",
-            null
-    );
-    
-    // When: 新規作成
-    Expense created = expenseService.createExpense(request);
-    
-    // Then: 作成成功
-    assertThat(created.getAmount()).isEqualByComparingTo(new BigDecimal("0.01"));
-}
-```
+**TC-C-004, 005をServiceで検証しない理由**: 範囲チェックはController層で行われ、サービス層は値を受け取るだけのため、Serviceテストで境界値を与えても検証できる振る舞いがない。
+
+#### テスト実装の方針
+
+- **Serviceテスト**: `ExpenseRepository`をモック化し、`Clock.fixed(...)`をコンストラクタで注入する。`save`に渡された`Expense`を`ArgumentCaptor`で取得して検証する。モックの戻り値をそのまま検証すると、サービスの処理内容に関係なく成功してしまうため行わない
+- **Controllerテスト**: `ExpenseService`を`@MockitoBean`でモック化する。入力値エラーのケースでは`verifyNoInteractions(expenseService)`で、サービス層が呼ばれる前に検証が止まることを確認する
+- **入力値検証のテストはServiceテストに書かない**: Bean Validationは`@Valid`によりController層で実行されるため、Serviceを直接呼んでも検証は行われない
 
 ### 5.2 取得（Retrieve）
 
@@ -527,8 +502,8 @@ private Expense createExpense() {
             "交通費",
             "Test",
             ExpenseStatus.DRAFT,
-            LocalDateTime.now(clock),
-            LocalDateTime.now(clock)
+            LocalDateTime.now(FIXED_CLOCK),
+            LocalDateTime.now(FIXED_CLOCK)
     );
 }
 
@@ -544,29 +519,38 @@ private Expense createAndSubmitExpense() {
 ```java
 @ExtendWith(MockitoExtension.class)
 class ExpenseServiceTest {
-    
+
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.parse("2026-12-13T10:30:00Z"), ZoneOffset.UTC);
+
     @Mock
     private ExpenseRepository expenseRepository;
-    
-    @InjectMocks
+
     private ExpenseService expenseService;
-    
+
+    @BeforeEach
+    void setUp() {
+        // @InjectMocksはモック以外（固定Clock）を注入できないため、コンストラクタで生成する
+        expenseService = new ExpenseService(expenseRepository, FIXED_CLOCK);
+    }
+
     @Test
-    void testWithMockedRepository() {
-        // Given: モックの振る舞いを設定
-        Expense mockExpense = createExpense();
-        when(expenseRepository.findById(1L))
-                .thenReturn(Optional.of(mockExpense));
-        
-        // When: メソッド実行
-        Expense result = expenseService.getExpenseById(1L);
-        
-        // Then: 検証
-        assertThat(result).isEqualTo(mockExpense);
-        verify(expenseRepository).findById(1L);
+    void testCreateExpenseSetsDraftStatus() {
+        when(expenseRepository.save(any(Expense.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        expenseService.createExpense(
+                new CreateExpenseRequest(new BigDecimal("100.50"), "交通費", null));
+
+        // saveに渡された値を検証する（モックの戻り値を検証しない）
+        ArgumentCaptor<Expense> captor = ArgumentCaptor.forClass(Expense.class);
+        verify(expenseRepository).save(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo(ExpenseStatus.DRAFT);
     }
 }
 ```
+
+**注意**: `Clock`を`@Mock`にすると`getZone()`がnullを返し、`LocalDateTime.now(clock)`で`NullPointerException`となる。`Clock`は値オブジェクトとして`Clock.fixed(...)`を使う。
 
 ---
 
@@ -611,19 +595,11 @@ class ExpenseServiceTest {
 
 ---
 
-## 9. カバレッジ目標
+## 9. カバレッジ
 
-### 9.1 目標設定
+カバレッジの数値目標は設定しない（CLAUDE.md「テストケース数やカバレッジの数値自体を達成目標としない」）。必要なテストは業務ルールとリスクを起点に設計する。
 
-| クラス・層 | 目標 | 理由 |
-|----------|------|------|
-| Service層 | 90%以上 | ビジネスロジックなので重要 |
-| Controller層 | 80%以上 | エンドポイント動作確認が目的 |
-| Repository層 | 70%以上 | JPA自動実装が多い |
-| DTO層 | 50%以上 | データ転送が目的 |
-| **全体** | **75%以上** | **重要ロジックのカバー** |
-
-### 9.2 カバレッジの活用方法
+### 9.1 カバレッジの活用方法
 
 - **目標化しない**: 数値を達成すること自体が目的でない
 - **未検証コード発見**: JaCoCoレポートで、テストされていないコードを特定
@@ -705,4 +681,5 @@ void verifyStateTransition() {
 ---
 
 **作成日**: 2026-12-12  
-**バージョン**: 1.0
+**更新日**: 2026-12-13（新規作成のテストケース追加・テストレベル割り当て、Serviceテストの実装方針を修正）  
+**バージョン**: 1.1

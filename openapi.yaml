@@ -278,8 +278,12 @@ components:
 
     Money:
       type: string
-      pattern: '^(0|[1-9]\d{0,8})(\.\d{1,2})?$'
-      description: Amount in decimal format with up to 2 decimal places (0.01 to 999,999,999.99)
+      pattern: '^(0|[1-9]\d{0,8})(\.\d+)?$'
+      description: >-
+        Amount in decimal format (0.01 to 999,999,999.99).
+        The range is validated against the input value before rounding.
+        Digits beyond the 2nd decimal place are rounded with HALF_EVEN (banker's rounding).
+        Responses always contain at most 2 decimal places.
       example: "1500.50"
 
     CreateExpenseRequest:
