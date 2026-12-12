@@ -3,7 +3,7 @@ package com.example.expense.integration;
 import com.example.expense.domain.Expense;
 import com.example.expense.domain.ExpenseStatus;
 import com.example.expense.repository.ExpenseRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
