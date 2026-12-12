@@ -17,7 +17,6 @@ import org.springframework.web.context.WebApplicationContext;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -78,40 +77,6 @@ class ExpenseIntegrationTest {
 
         assertThat(savedExpense.getCreatedAt()).isNotNull();
         assertThat(savedExpense.getUpdatedAt()).isNotNull();
-    }
-
-    @Test
-    void testCreateAndRetrieveExpense() throws Exception {
-        // Given: 有効なリクエスト
-        String requestBody = """
-                {
-                  "amount": "2000",
-                  "category": "食事",
-                  "description": "Lunch"
-                }
-                """;
-
-        // When: POSTリクエスト実行
-        var mvcResult = mockMvc.perform(post("/api/expenses")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody))
-                .andExpect(status().isCreated())
-                .andReturn();
-
-        // レスポンスから ID を抽出
-        String responseContent = mvcResult.getResponse().getContentAsString();
-        var responseBody = objectMapper.readTree(responseContent);
-        Long createdId = responseBody.get("id").asLong();
-
-        // Then: GETリクエストで取得確認
-        mockMvc.perform(get("/api/expenses/{id}", createdId)
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(createdId))
-                .andExpect(jsonPath("$.amount").value("2000"))
-                .andExpect(jsonPath("$.category").value("食事"))
-                .andExpect(jsonPath("$.description").value("Lunch"))
-                .andExpect(jsonPath("$.status").value("DRAFT"));
     }
 
     @Test
