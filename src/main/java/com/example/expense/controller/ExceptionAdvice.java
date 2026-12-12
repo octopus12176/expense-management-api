@@ -19,10 +19,10 @@ public class ExceptionAdvice {
         String detail = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + ", " + b)
-                .orElse("Validation failed");
+                .orElse("入力値の検証に失敗しました");
 
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
-        problem.setTitle("Bad Request");
+        problem.setTitle("不正なリクエスト");
         problem.setDetail(detail);
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
         problem.setProperty("type", "about:blank");
@@ -33,7 +33,7 @@ public class ExceptionAdvice {
     public ResponseEntity<ProblemDetail> handleExpenseNotFound(
             ExpenseNotFoundException e, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
-        problem.setTitle("Not Found");
+        problem.setTitle("リソースが見つかりません");
         problem.setDetail(e.getMessage());
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
         problem.setProperty("type", "about:blank");
@@ -44,7 +44,7 @@ public class ExceptionAdvice {
     public ResponseEntity<ProblemDetail> handleInvalidStateTransition(
             InvalidStateTransitionException e, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
-        problem.setTitle("Invalid State Transition");
+        problem.setTitle("無効な状態遷移");
         problem.setDetail(e.getMessage());
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
         problem.setProperty("type", "about:blank");
@@ -55,8 +55,8 @@ public class ExceptionAdvice {
     public ResponseEntity<ProblemDetail> handleGeneralException(
             Exception e, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
-        problem.setTitle("Internal Server Error");
-        problem.setDetail("An unexpected error occurred");
+        problem.setTitle("サーバー内部エラー");
+        problem.setDetail("予期しないエラーが発生しました");
         problem.setInstance(java.net.URI.create(request.getRequestURI()));
         problem.setProperty("type", "about:blank");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);

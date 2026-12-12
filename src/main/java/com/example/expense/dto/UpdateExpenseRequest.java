@@ -14,13 +14,13 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class UpdateExpenseRequest {
 
-    @DecimalMin(value = "0.01", message = "Amount must be greater than 0")
-    @DecimalMax(value = "999999999.99", message = "Amount must not exceed 999999999.99")
+    @DecimalMin(value = "0.01", message = "金額は0より大きくしてください")
+    @DecimalMax(value = "999999999.99", message = "金額は999,999,999.99を超えることはできません")
     private BigDecimal amount;
 
-    @Size(min = 1, max = 64, message = "Category must be between 1 and 64 characters")
+    @Size(min = 1, max = 64, message = "カテゴリは1文字以上64文字以下である必要があります")
     private String category;
 
-    @Size(max = 500, message = "Description must not exceed 500 characters")
+    @Size(max = 500, message = "説明は500文字以下である必要があります")
     private String description;
 }
