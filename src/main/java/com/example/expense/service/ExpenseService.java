@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -23,9 +24,14 @@ public class ExpenseService {
         expense.setAmount(request.getAmount());
         expense.setCategory(request.getCategory());
         expense.setDescription(request.getDescription());
-        expense.setCreatedAt(LocalDateTime.now(clock));
-        expense.setUpdatedAt(LocalDateTime.now(clock));
+        LocalDateTime now = now();
+        expense.setCreatedAt(now);
+        expense.setUpdatedAt(now);
 
         return expenseRepository.save(expense);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     }
 }

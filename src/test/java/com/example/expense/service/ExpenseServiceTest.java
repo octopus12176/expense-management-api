@@ -82,6 +82,21 @@ class ExpenseServiceTest {
     }
 
     @Test
+    void testCreateExpenseTruncatesTimestampsToSeconds() {
+        Clock clockWithFraction =
+                Clock.fixed(Instant.parse("2026-12-13T10:30:00.123456Z"), ZoneOffset.UTC);
+        expenseService = new ExpenseService(expenseRepository, clockWithFraction);
+        CreateExpenseRequest request = new CreateExpenseRequest(
+                new BigDecimal("100.50"), "交通費", null);
+
+        Expense saved = createAndCaptureSaved(request);
+
+        LocalDateTime expected = LocalDateTime.of(2026, 12, 13, 10, 30, 0);
+        assertThat(saved.getCreatedAt()).isEqualTo(expected);
+        assertThat(saved.getUpdatedAt()).isEqualTo(expected);
+    }
+
+    @Test
     void testCreateExpenseKeepsNullDescription() {
         CreateExpenseRequest request = new CreateExpenseRequest(
                 new BigDecimal("100.50"), "交通費", null);

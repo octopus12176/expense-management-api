@@ -5,6 +5,10 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -25,8 +29,13 @@ public class ExpenseResponse {
         response.setCategory(expense.getCategory());
         response.setDescription(expense.getDescription());
         response.setStatus(expense.getStatus().name());
-        response.setCreatedAt(expense.getCreatedAt().toString());
-        response.setUpdatedAt(expense.getUpdatedAt().toString());
+        response.setCreatedAt(toUtcString(expense.getCreatedAt()));
+        response.setUpdatedAt(toUtcString(expense.getUpdatedAt()));
         return response;
+    }
+
+    // LocalDateTimeはUTCとして保持しているため、オフセットZを付けてISO 8601で出力する
+    private static String toUtcString(LocalDateTime utcDateTime) {
+        return utcDateTime.atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 }

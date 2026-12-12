@@ -81,9 +81,9 @@ public class Expense {
     private ExpenseStatus status = ExpenseStatus.DRAFT;
 
     /**
-     * 作成日時。
+     * 作成日時（UTC）。
      * <p>
-     * レコード作成時に自動設定され、以降は不変。
+     * レコード作成時にサービス層がClockを用いて設定し、以降は不変。
      * </p>
      */
     @NotNull
@@ -91,40 +91,13 @@ public class Expense {
     private LocalDateTime createdAt;
 
     /**
-     * 更新日時。
+     * 更新日時（UTC）。
      * <p>
-     * レコード作成時および更新時に自動更新される。
+     * レコード作成時および更新時にサービス層がClockを用いて設定する。
      * createdAt以上の値が常に保持される。
      * </p>
      */
     @NotNull
     @Column(nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime updatedAt;
-
-    /**
-     * JPA Persist前のコールバック。初期値をセット
-     */
-    @PrePersist
-    protected void onCreate() {
-        // createdAtとupdatedAtは初回作成時に現在時刻をセット
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
-        if (updatedAt == null) {
-            updatedAt = LocalDateTime.now();
-        }
-        // ステータスがnullの場合はDRAFT状態で初期化
-        if (status == null) {
-            status = ExpenseStatus.DRAFT;
-        }
-    }
-
-    /**
-     * JPA Update前のコールバック。更新日時を更新
-     */
-    @PreUpdate
-    protected void onUpdate() {
-        // createdAtは変更しない。updatedAtのみを新しい時刻に更新
-        updatedAt = LocalDateTime.now();
-    }
 }

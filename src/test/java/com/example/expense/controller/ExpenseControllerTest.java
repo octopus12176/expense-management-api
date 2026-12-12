@@ -268,7 +268,7 @@ class ExpenseControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.createdAt").exists())
-                .andExpect(jsonPath("$.updatedAt").exists());
+                .andExpect(jsonPath("$.createdAt").value("2026-12-13T10:30:00Z"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-13T10:30:00Z"));
     }
 }
