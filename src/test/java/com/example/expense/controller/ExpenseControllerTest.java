@@ -109,6 +109,25 @@ class ExpenseControllerTest {
     }
 
     @Test
+    void testCreateExpenseValidatesAmountBeforeRounding() throws Exception {
+        // 丸めると0.01になる値でも、丸める前の値で範囲チェックする
+        String requestBody = """
+                {
+                  "amount": "0.006",
+                  "category": "交通費"
+                }
+                """;
+
+        mockMvc.perform(post("/api/expenses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("金額は0より大きくしてください")));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @Test
     void testCreateExpenseWithExceedingAmount() throws Exception {
         String requestBody = """
                 {

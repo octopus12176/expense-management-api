@@ -7,6 +7,8 @@ import com.example.expense.repository.ExpenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -57,6 +59,23 @@ class ExpenseServiceTest {
         assertThat(saved.getAmount()).isEqualTo(new BigDecimal("100.50"));
         assertThat(saved.getCategory()).isEqualTo("交通費");
         assertThat(saved.getDescription()).isEqualTo("Train fare");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "100.124, 100.12",
+            "100.126, 100.13",
+            "100.125, 100.12",
+            "100.135, 100.14",
+            "100.5,   100.50"
+    })
+    void testCreateExpenseRoundsAmountWithHalfEven(String input, String expected) {
+        CreateExpenseRequest request = new CreateExpenseRequest(
+                new BigDecimal(input), "交通費", null);
+
+        Expense saved = createAndCaptureSaved(request);
+
+        assertThat(saved.getAmount()).isEqualTo(new BigDecimal(expected));
     }
 
     @Test

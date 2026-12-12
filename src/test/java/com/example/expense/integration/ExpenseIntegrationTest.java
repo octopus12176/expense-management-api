@@ -166,4 +166,20 @@ class ExpenseIntegrationTest {
                 .orElseThrow();
         assertThat(savedExpense.getAmount()).isEqualByComparingTo(new BigDecimal("999999999.99"));
     }
+
+    @Test
+    void testCreateExpenseRoundsAmountWithHalfEven() throws Exception {
+        String requestBody = """
+                {
+                  "amount": "100.125",
+                  "category": "交通費"
+                }
+                """;
+
+        mockMvc.perform(post("/api/expenses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value("100.12"));
+    }
 }
