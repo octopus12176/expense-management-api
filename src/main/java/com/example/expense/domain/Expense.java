@@ -19,8 +19,9 @@ import java.time.LocalDateTime;
  * 状態遷移ルールと各ステータスでの操作可能性については{@link ExpenseStatus}を参照。
  * </p>
  * <p>
- * <b>編集可能性</b>：DRAFTおよびREJECTED状態のみ編集可能。
- * SUBMITTED、APPROVED状態での更新はサービス層で禁止される。
+ * <b>編集可能性</b>：DRAFT状態のみ編集可能。
+ * SUBMITTED、APPROVED、REJECTED状態での更新はサービス層で禁止される。
+ * REJECTED状態の経費は下書きに戻す（DRAFTへ遷移する）ことで再び編集可能になる。
  * </p>
  */
 @Entity
@@ -37,7 +38,7 @@ public class Expense {
     /**
      * 金額。
      * <p>
-     * 編集可能な状態（DRAFT、REJECTED）でのみ変更可能。
+     * 編集可能な状態（DRAFT）でのみ変更可能。
      * APPROVED状態への遷移後は不変。
      * </p>
      */
@@ -50,7 +51,7 @@ public class Expense {
     /**
      * カテゴリ。
      * <p>
-     * 編集可能な状態（DRAFT、REJECTED）でのみ変更可能。
+     * 編集可能な状態（DRAFT）でのみ変更可能。
      * </p>
      */
     @NotNull
@@ -61,7 +62,7 @@ public class Expense {
     /**
      * 説明。
      * <p>
-     * 編集可能な状態（DRAFT、REJECTED）でのみ変更可能。
+     * 編集可能な状態（DRAFT）でのみ変更可能。
      * 空文字列は許容される。
      * </p>
      */
