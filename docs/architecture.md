@@ -72,8 +72,7 @@ com.example.expense
 │   └── ExpenseService.java                   # 経費操作のサービスクラス
 ├── exception/                                 # カスタム例外
 │   ├── ExpenseNotFoundException.java         # 経費不在例外
-│   ├── InvalidStateTransitionException.java  # 状態遷移エラー例外
-│   └── BusinessRuleException.java            # ビジネスルール違反例外
+│   └── InvalidStateTransitionException.java  # 状態遷移エラー例外
 └── test/                                      # テストクラス
     ├── service/
     │   └── ExpenseServiceTest.java           # Service層ユニットテスト
@@ -565,28 +564,7 @@ public class InvalidStateTransitionException extends RuntimeException {
 @RestControllerAdvice
 public class ExceptionAdvice {
 
-    @ExceptionHandler(ExpenseNotFoundException.class)
-    public ResponseEntity<ProblemDetail> handleExpenseNotFound(
-            ExpenseNotFoundException e, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ProblemDetail.forStatus(HttpStatus.NOT_FOUND)
-                        .withTitle("Not Found")
-                        .withDetail(e.getMessage())
-                        .withInstance(request.getRequestURI())
-                        .withProperty("type", "about:blank"));
-    }
-
-    @ExceptionHandler(InvalidStateTransitionException.class)
-    public ResponseEntity<ProblemDetail> handleInvalidStateTransition(
-            InvalidStateTransitionException e, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ProblemDetail.forStatus(HttpStatus.CONFLICT)
-                        .withTitle("Invalid State Transition")
-                        .withDetail(e.getMessage())
-                        .withInstance(request.getRequestURI())
-                        .withProperty("type", "about:blank"));
-    }
-
+    // 入力値エラー（400 Bad Request）
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleValidationError(
             MethodArgumentNotValidException e, HttpServletRequest request) {
@@ -603,6 +581,31 @@ public class ExceptionAdvice {
                         .withProperty("type", "about:blank"));
     }
 
+    // リソース不在（404 Not Found）
+    @ExceptionHandler(ExpenseNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleExpenseNotFound(
+            ExpenseNotFoundException e, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ProblemDetail.forStatus(HttpStatus.NOT_FOUND)
+                        .withTitle("Not Found")
+                        .withDetail(e.getMessage())
+                        .withInstance(request.getRequestURI())
+                        .withProperty("type", "about:blank"));
+    }
+
+    // 状態遷移エラー（409 Conflict）
+    @ExceptionHandler(InvalidStateTransitionException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidStateTransition(
+            InvalidStateTransitionException e, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ProblemDetail.forStatus(HttpStatus.CONFLICT)
+                        .withTitle("Invalid State Transition")
+                        .withDetail(e.getMessage())
+                        .withInstance(request.getRequestURI())
+                        .withProperty("type", "about:blank"));
+    }
+
+    // その他の予期しないエラー（500 Internal Server Error）
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleGeneralException(
             Exception e, HttpServletRequest request) {
@@ -703,13 +706,22 @@ public Expense submitExpense(Long id) {
 Controller → Service → Repository → JPA
      ↓          ↓            ↓        ↓
    注入       注入          注入     自動
- (Autowired) (Required    (Interface
-   or @Inject)Constructor)  extends)
+ (Constructor (Required    (Interface
+  Injection)Constructor)  Inheritance)
 ```
 
 ### 7.2 設定方法
 
 ```java
+// AppConfig.java - Bean定義
+@Configuration
+public class AppConfig {
+    @Bean
+    public Clock clock() {
+        return Clock.systemDefaultZone();
+    }
+}
+
 // application.properties または application.yml での設定
 spring.datasource.url=jdbc:h2:mem:testdb
 spring.datasource.driverClassName=org.h2.Driver
@@ -722,10 +734,17 @@ spring.h2.console.enabled=true
 
 ## 8. トランザクション管理
 
-### 8.1 トランザクション設定
+### 8.1 トランザクション分離レベル
+
+- **設定**: Spring Boot デフォルトの READ_COMMITTED を使用
+- **理由**: 小規模APIでは READ_COMMITTED で十分（ダーティリードは防止、ファントムリードは許容）
+- **設定方法**: application.yml で `spring.jpa.properties.hibernate.connection.isolation=2`
+
+### 8.2 トランザクション設定
 
 ```java
 // Service層でトランザクション開始・終了
+// 1つの操作 = 1つのトランザクション（複数操作は複数トランザクション）
 @Transactional
 public Expense updateExpense(Long id, UpdateExpenseRequest request) {
     Expense expense = getExpenseById(id);  // 読み取り
@@ -734,7 +753,7 @@ public Expense updateExpense(Long id, UpdateExpenseRequest request) {
 }
 ```
 
-### 8.2 読み取り専用トランザクション
+### 8.3 読み取り専用トランザクション
 
 ```java
 @Transactional(readOnly = true)

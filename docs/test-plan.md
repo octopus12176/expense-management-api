@@ -173,7 +173,7 @@ void createExpenseWithInvalidAmount() {
             null
     );
     
-    // When/Then: 例外がスロー
+    // When/Then: Bean Validation エラー（MethodArgumentNotValidException）
     assertThatThrownBy(() -> expenseService.createExpense(request))
             .isInstanceOf(ValidationException.class)
             .hasMessageContaining("Amount must be greater than 0");
@@ -224,7 +224,7 @@ void getExpenseByValidId() {
 
 @Test
 void getExpenseByNonExistentId() {
-    // When/Then: 見つからない例外
+    // When/Then: 見つからない例外（404 Not Found）
     assertThatThrownBy(() -> expenseService.getExpenseById(999L))
             .isInstanceOf(ExpenseNotFoundException.class)
             .hasMessageContaining("not found");
@@ -344,12 +344,13 @@ void cannotUpdateApprovedExpense() {
     // Given: APPROVED状態の経費
     Expense expense = createAndApproveExpense();
     
-    // When/Then: 編集拒否（重要）
+    // When/Then: 編集拒否（409 Conflict）- 承認済み経費は不変
     assertThatThrownBy(() -> expenseService.updateExpense(
             expense.getId(),
             new UpdateExpenseRequest(new BigDecimal("200.00"), null, null)
     ))
-            .isInstanceOf(InvalidStateTransitionException.class);
+            .isInstanceOf(InvalidStateTransitionException.class)
+            .hasMessageContaining("Cannot update expense");
 }
 
 @Test
@@ -357,9 +358,21 @@ void cannotDeleteApprovedExpense() {
     // Given: APPROVED状態の経費
     Expense expense = createAndApproveExpense();
     
-    // When/Then: 削除拒否（重要）
+    // When/Then: 削除拒否（409 Conflict）- 承認済み経費は不変
     assertThatThrownBy(() -> expenseService.deleteExpense(expense.getId()))
-            .isInstanceOf(InvalidStateTransitionException.class);
+            .isInstanceOf(InvalidStateTransitionException.class)
+            .hasMessageContaining("Cannot delete expense");
+}
+
+@Test
+void cannotApproveApprovedExpense() {
+    // Given: APPROVED状態の経費
+    Expense expense = createAndApproveExpense();
+    
+    // When/Then: 再度の承認拒否（409 Conflict）- 状態遷移エラー
+    assertThatThrownBy(() -> expenseService.approveExpense(expense.getId()))
+            .isInstanceOf(InvalidStateTransitionException.class)
+            .hasMessageContaining("Cannot approve expense");
 }
 ```
 

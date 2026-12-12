@@ -11,8 +11,6 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development environment
-  - url: http://localhost:8080/api
-    description: API base path (alternative)
 
 tags:
   - name: Expenses
@@ -280,8 +278,8 @@ components:
 
     Money:
       type: string
-      pattern: '^\d+(\.\d{1,2})?$'
-      description: Amount in decimal format with up to 2 decimal places
+      pattern: '^(0|[1-9]\d{0,8})(\.\d{1,2})?$'
+      description: Amount in decimal format with up to 2 decimal places (0.01 to 999,999,999.99)
       example: "1500.50"
 
     CreateExpenseRequest:
@@ -324,7 +322,8 @@ components:
           nullable: true
           description: Optional expense description
           example: "Train fare to Tokyo"
-      description: Update request for expense (all fields optional, but at least one must be provided for a valid update)
+      minProperties: 1
+      description: Update request for expense (at least one field must be provided)
 
     ExpenseResponse:
       type: object
