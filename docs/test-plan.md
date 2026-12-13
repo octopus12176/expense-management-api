@@ -36,8 +36,13 @@ TDD（テスト駆動開発）に基づき、要件・仕様を起点として�
 |--------|------|-------------|----------|------|
 | **ユニット** | Service層のメソッド | ExpenseServiceTest | JUnit + Mockito | ビジネスロジックの正確性 |
 | **API** | Controller層のエンドポイント | ExpenseControllerTest | MockMvc | REST API仕様への準拠 |
-| **Repository** | JPA操作 | ExpenseRepositoryTest | @DataJpaTest | データベース操作の正確性 |
 | **統合** | 複数層の連携 | ExpenseIntegrationTest | @SpringBootTest | 全体的な動作確認 |
+
+**Repositoryテスト（`@DataJpaTest`）は現時点では作成しない。**
+
+- `ExpenseRepository`は`JpaRepository`を継承するのみで独自クエリを持たない。この状態でテストしても検証対象はSpring Data JPA自体の動作となり、業務ルールの検証にならない
+- データベースの制約（必須項目、金額の桁数、ステータスの文字列保存）は、実際のH2を使う統合テストで確認する
+- 独自クエリを追加する場合は、その時点でRepositoryテストを作成する
 
 ### 3.2 テストケース数の目安
 
@@ -45,10 +50,9 @@ TDD（テスト駆動開発）に基づき、要件・仕様を起点として�
 |--------|------|-------------|------|
 | **ユニット** | Service (8操作 × 3～5パターン) | 30～40 | 正常系・異常系・エッジケース |
 | **API** | Controller (8エンドポイント × 3パターン) | 20～25 | ステータスコード、エラーレスポンス |
-| **Repository** | CRUD操作、カスタムクエリ | 5～10 | 基本的なJPA操作の確認 |
 | **統合** | エンドツーエンドユースケース | 5～10 | 実際の業務フロー |
 
-**合計**: 60～85 テストケース（数値自体が目標でなく、必要な範囲をカバー）
+**合計**: 55～75 テストケース（数値自体が目標でなく、必要な範囲をカバー）
 
 ---
 
@@ -582,7 +586,6 @@ class ExpenseServiceTest {
 | Mockito | モック・スパイ | ✓ Spring Boot親で管理 |
 | AssertJ | アサーション | ✓ Spring Boot親で管理 |
 | MockMvc | REST APIテスト | ✓ spring-boot-starter-webmvc-test |
-| @DataJpaTest | Repositoryテスト | ✓ spring-boot-starter-data-jpa-test |
 | @SpringBootTest | 統合テスト | ✓ Spring Boot標準 |
 
 ### 8.2 テスト実行コマンド
@@ -713,5 +716,5 @@ void verifyStateTransition() {
 ---
 
 **作成日**: 2026-12-12  
-**更新日**: 2026-12-13（新規作成のテストケース追加・テストレベル割り当て、Serviceテストの実装方針を修正。TC-R-003の期待結果を404に修正。エラー処理の共通テストケースTC-E-001〜007を追加）  
-**バージョン**: 1.1
+**更新日**: 2026-12-13（新規作成のテストケース追加・テストレベル割り当て、Serviceテストの実装方針を修正。TC-R-003の期待結果を404に修正。エラー処理の共通テストケースTC-E-001〜007を追加。Repositoryテストを作成しない判断と理由を追記）  
+**バージョン**: 1.2
