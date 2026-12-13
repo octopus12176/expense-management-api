@@ -17,11 +17,14 @@ import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -309,5 +312,100 @@ class ExpenseControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.createdAt").value("2026-12-13T10:30:00Z"))
                 .andExpect(jsonPath("$.updatedAt").value("2026-12-13T10:30:00Z"));
+    }
+
+    @Test
+    void testMalformedJsonReturns400() throws Exception {
+        mockMvc.perform(post("/api/expenses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("不正なリクエスト"))
+                .andExpect(jsonPath("$.detail").value("リクエストボディの形式が不正です"))
+                .andExpect(jsonPath("$.instance").value("/api/expenses"));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @Test
+    void testNonNumericAmountReturns400() throws Exception {
+        String requestBody = """
+                {
+                  "amount": "abc",
+                  "category": "交通費"
+                }
+                """;
+
+        mockMvc.perform(post("/api/expenses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("不正なリクエスト"))
+                .andExpect(jsonPath("$.detail").value("リクエストボディの形式が不正です"));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @Test
+    void testUnsupportedMethodReturns405() throws Exception {
+        mockMvc.perform(patch("/api/expenses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.title").value("許可されていないメソッド"))
+                .andExpect(jsonPath("$.detail").value("PATCH メソッドはサポートされていません"))
+                .andExpect(jsonPath("$.instance").value("/api/expenses"));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @Test
+    void testUnsupportedMediaTypeReturns415() throws Exception {
+        mockMvc.perform(post("/api/expenses")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("amount=100"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.title").value("サポートされていないメディアタイプ"))
+                .andExpect(jsonPath("$.detail").value("Content-Type は application/json を指定してください"))
+                .andExpect(jsonPath("$.instance").value("/api/expenses"));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @Test
+    void testUnknownUrlReturns404() throws Exception {
+        mockMvc.perform(get("/api/unknown"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.title").value("リソースが見つかりません"))
+                .andExpect(jsonPath("$.detail").value("指定されたURLは存在しません"))
+                .andExpect(jsonPath("$.instance").value("/api/unknown"));
+    }
+
+    @Test
+    void testUnexpectedExceptionReturns500WithoutInternalDetails() throws Exception {
+        when(expenseService.createExpense(any()))
+                .thenThrow(new IllegalStateException("DB connection secret=xyz"));
+
+        mockMvc.perform(post("/api/expenses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "amount": "100",
+                          "category": "交通費"
+                        }
+                        """))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.title").value("サーバー内部エラー"))
+                .andExpect(jsonPath("$.detail").value("予期しないエラーが発生しました"))
+                .andExpect(content().string(not(containsString("secret"))));
     }
 }
