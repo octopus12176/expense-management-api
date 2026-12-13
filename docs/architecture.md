@@ -105,8 +105,6 @@ com.example.expense
     │   └── ExpenseServiceTest.java           # Service層ユニットテスト
     ├── controller/
     │   └── ExpenseControllerTest.java        # Controller層 APIテスト
-    ├── repository/
-    │   └── ExpenseRepositoryTest.java        # Repository層 Repositoryテスト
     └── integration/
         └── ExpenseIntegrationTest.java       # 統合テスト
 ```
@@ -738,13 +736,14 @@ public class AppConfig {
     }
 }
 
-// application.properties または application.yml での設定
-spring.datasource.url=jdbc:h2:mem:testdb
-spring.datasource.driverClassName=org.h2.Driver
-spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
-spring.jpa.hibernate.ddl-auto=create-drop
-spring.h2.console.enabled=true
 ```
+
+```properties
+# application.properties
+spring.application.name=expense-management-api
+```
+
+データソースやJPAの設定は明示せず、Spring Bootの自動設定に任せる。クラスパス上のH2がインメモリデータベースとして使われ、スキーマはエンティティから起動時に生成され、停止時に破棄される。H2コンソールは有効化していない。
 
 ---
 
@@ -752,9 +751,8 @@ spring.h2.console.enabled=true
 
 ### 8.1 トランザクション分離レベル
 
-- **設定**: Spring Boot デフォルトの READ_COMMITTED を使用
-- **理由**: 小規模APIでは READ_COMMITTED で十分（ダーティリードは防止、ファントムリードは許容）
-- **設定方法**: application.yml で `spring.jpa.properties.hibernate.connection.isolation=2`
+- **設定**: 明示的には設定しない。`@Transactional`の既定値（`Isolation.DEFAULT`）により、データベース（H2）の既定の分離レベルに従う
+- **理由**: 小規模APIであり、特定の分離レベルを前提とする業務要件がないため
 
 ### 8.2 トランザクション設定
 
@@ -789,15 +787,15 @@ public Expense getExpenseById(Long id) {
 |------------|------|-------------|-------|
 | **ユニット** | Service層のビジネスロジック | ExpenseServiceTest | JUnit + Mockito |
 | **API** | Controller層のエンドポイント | ExpenseControllerTest | MockMvc |
-| **Repository** | データベース操作 | ExpenseRepositoryTest | @DataJpaTest |
 | **統合** | 複数層の連携 | ExpenseIntegrationTest | @SpringBootTest |
+
+Repositoryテスト（`@DataJpaTest`）は現時点では作成しない。理由はテスト設計書3.1を参照。
 
 ### 9.2 テストの特徴
 
 - **状態遷移テスト**: 各状態からの遷移が正しく機能することを検証
 - **エラーケーステスト**: 無効な状態遷移がエラーになることを検証
 - **MockMvc**: REST エンドポイントのテスト
-- **@DataJpaTest**: JPA操作のテスト
 
 ---
 
@@ -883,5 +881,5 @@ public Expense getExpenseById(Long id) {
 ---
 
 **作成日**: 2026-12-12  
-**更新日**: 2026-12-13（日時・金額丸めの設計判断を追記、コード例を実装に合わせて修正。例外ハンドラーをResponseEntityExceptionHandler継承に変更）  
-**バージョン**: 1.1
+**更新日**: 2026-12-13（日時・金額丸めの設計判断を追記、コード例を実装に合わせて修正。例外ハンドラーをResponseEntityExceptionHandler継承に変更。Repositoryテストを作成しない判断を反映し、設定方法・トランザクション分離レベルの記述を実装に合わせて修正）  
+**バージョン**: 1.2
