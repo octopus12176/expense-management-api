@@ -421,7 +421,7 @@ components:
         Invalid request. Returned for input validation errors, malformed or unparsable
         request bodies, and path parameters that cannot be converted to the declared type.
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -453,7 +453,7 @@ components:
     NotFound:
       description: Resource not found
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -469,7 +469,7 @@ components:
     Conflict:
       description: Invalid state transition or business rule violation
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -484,7 +484,7 @@ components:
     InternalServerError:
       description: Unexpected server error
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -499,7 +499,7 @@ components:
     UnsupportedMediaType:
       description: Content-Type of the request body is not application/json
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
