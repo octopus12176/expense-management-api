@@ -385,6 +385,9 @@
 - すべての金額はBigDecimalで管理し、JSON返却時は文字列形式とすること
 - 状態遷移エラーは409 Conflictを返却すること
 - 見つからないリソースは404 Not Foundを返却すること
+- リクエスト形式の不正（JSONとして解析できないボディ、型を変換できない値・パスパラメータ）は400 Bad Requestを返却すること
+- サポートしないメディアタイプ（Content-Typeがapplication/json以外）は415 Unsupported Media Type、サポートしないHTTPメソッドは405 Method Not Allowedを返却すること
+- クライアントの誤りに起因するエラーを500 Internal Server Errorとして返却しないこと
 
 ### 5.2 操作別の受入条件
 

@@ -562,26 +562,34 @@ public class InvalidStateTransitionException extends RuntimeException {
 
 // グローバル例外ハンドラー
 @RestControllerAdvice
-public class ExceptionAdvice {
+public class ExceptionAdvice extends ResponseEntityExceptionHandler {
 
-    // 入力値エラー（400 Bad Request）
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ProblemDetail> handleValidationError(
-            MethodArgumentNotValidException e, HttpServletRequest request) {
-        String detail = e.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .reduce((a, b) -> a + ", " + b)
-                .orElse("入力値の検証に失敗しました");
+    // Spring MVC標準の例外: 親クラスのメソッドを上書きし、titleとdetailを日本語にする
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail body = problem(status, "不正なリクエスト", "リクエストボディの形式が不正です");
+        return handleExceptionInternal(ex, body, headers, status, request);
+    }
+    // 同様に上書きするメソッド:
+    // - handleMethodArgumentNotValid         → 400、detail=「field: message」のカンマ区切り
+    // - handleTypeMismatch                   → 400、detail=「パラメータ id の値 abc が不正です」
+    // - handleHttpRequestMethodNotSupported  → 405
+    // - handleHttpMediaTypeNotSupported      → 415
+    // - handleNoResourceFoundException       → 404
 
-        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
-        problem.setTitle("不正なリクエスト");
-        problem.setDetail(detail);
-        problem.setType(URI.create("about:blank"));
-        problem.setInstance(URI.create(request.getRequestURI()));
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
+    // 全標準例外の共通処理: typeとinstanceを補完する
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        if (response != null && response.getBody() instanceof ProblemDetail problem) {
+            // typeがnullならabout:blank、instanceがnullならリクエストURIを設定
+        }
+        return response;
     }
 
-    // 以下のハンドラーも同じ形で、ステータス・タイトル・detailのみ異なる
+    // 独自例外と予期しない例外: @ExceptionHandlerで処理する
     // - ExpenseNotFoundException       → 404「リソースが見つかりません」、detail=例外メッセージ
     // - InvalidStateTransitionException → 409「無効な状態遷移」、detail=例外メッセージ
     // - Exception（予期しないエラー）    → 500「サーバー内部エラー」、detail=「予期しないエラーが発生しました」
@@ -593,7 +601,10 @@ public class ExceptionAdvice {
 
 - `RuntimeException` を継承（チェック例外は不使用）
 - `@RestControllerAdvice`: グローバル例外ハンドラー
-- `@ExceptionHandler`: 特定の例外に対応するハンドラーメソッド
+- `ResponseEntityExceptionHandler`を継承する。継承しないと`@ExceptionHandler(Exception.class)`がSpring MVC標準の例外（JSON形式不正、型変換失敗、405、415など）まで捕捉し、クライアントの誤りが500になる
+- 親クラスが`MethodArgumentNotValidException`を処理するため、同じ例外を`@ExceptionHandler`で宣言すると起動時に競合する。入力値検証エラーは`handleMethodArgumentNotValid`の上書きで処理する
+- `@ExceptionHandler`: 独自例外と予期しない例外に対応するハンドラーメソッド
+- 代替案: `spring.mvc.problemdetails.enabled=true`（Spring Boot標準のProblem Details対応）。自前の`@RestControllerAdvice`との優先順位が分かりにくくなるため採用しない
 - `ProblemDetail.forStatus()`: RFC 9457準拠のレスポンス生成。Spring Framework 7の`ProblemDetail`はsetterで値を設定する（`withTitle()`等のメソッドは存在しない）
 - `type`は`ProblemDetail`の標準フィールド。Spring Framework 7では初期値がnullでJSONに出力されないため、OpenAPIの必須項目を満たすよう`setType(URI.create("about:blank"))`で明示的に設定する。`setProperty("type", ...)`は拡張プロパティとして扱われ標準フィールドと重複するため使用しない
 
@@ -650,10 +661,17 @@ public Expense submitExpense(Long id) {
 
 | エラー種類 | ステータス | 例外クラス | 原因 |
 |----------|-----------|-----------|------|
-| **入力値エラー** | 400 | MethodArgumentNotValidException | 無効なJSON、値域外など |
+| **入力値エラー** | 400 | MethodArgumentNotValidException | 値域外、必須項目なしなど（Bean Validation） |
+| **リクエスト形式エラー** | 400 | HttpMessageNotReadableException | JSONとして解析できない、型を変換できない値 |
+| **パラメータ型エラー** | 400 | MethodArgumentTypeMismatchException | 数値でないIDなど |
 | **リソース不在** | 404 | ExpenseNotFoundException | 見つからないID |
+| **URL不在** | 404 | NoResourceFoundException | 存在しないURL |
+| **メソッド不許可** | 405 | HttpRequestMethodNotSupportedException | サポートしないHTTPメソッド |
 | **状態遷移エラー** | 409 | InvalidStateTransitionException | 無効な状態遷移 |
+| **メディアタイプ不正** | 415 | HttpMediaTypeNotSupportedException | Content-Typeがapplication/json以外 |
 | **サーバーエラー** | 500 | その他の例外 | 予期しないエラー |
+
+Spring MVC標準の例外（400・404（URL不在）・405・415）は`ResponseEntityExceptionHandler`が本来のステータスコードで処理する（4.6参照）。
 
 ### 6.2 レスポンス形式（RFC 9457）
 
@@ -838,5 +856,5 @@ public Expense getExpenseById(Long id) {
 ---
 
 **作成日**: 2026-12-12  
-**更新日**: 2026-12-13（日時・金額丸めの設計判断を追記、コード例を実装に合わせて修正）  
+**更新日**: 2026-12-13（日時・金額丸めの設計判断を追記、コード例を実装に合わせて修正。例外ハンドラーをResponseEntityExceptionHandler継承に変更）  
 **バージョン**: 1.1

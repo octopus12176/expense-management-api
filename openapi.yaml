@@ -57,6 +57,8 @@ paths:
                     updatedAt: "2026-12-12T10:30:00Z"
         '400':
           $ref: '#/components/responses/BadRequest'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -83,6 +85,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -121,6 +125,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -141,6 +147,8 @@ paths:
       responses:
         '204':
           description: Expense deleted successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -170,6 +178,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -199,6 +209,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -228,6 +240,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -257,6 +271,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExpenseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -401,24 +417,43 @@ components:
 
   responses:
     BadRequest:
-      description: Invalid request body or parameters
+      description: >-
+        Invalid request. Returned for input validation errors, malformed or unparsable
+        request bodies, and path parameters that cannot be converted to the declared type.
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
             invalidAmount:
-              summary: Invalid amount
+              summary: Input validation error
               value:
                 type: "about:blank"
                 status: 400
-                title: "Bad Request"
-                detail: "Amount must be greater than 0"
+                title: "不正なリクエスト"
+                detail: "amount: 金額は0より大きくしてください"
+                instance: "/api/expenses"
+            malformedBody:
+              summary: Malformed request body
+              value:
+                type: "about:blank"
+                status: 400
+                title: "不正なリクエスト"
+                detail: "リクエストボディの形式が不正です"
+                instance: "/api/expenses"
+            invalidPathParameter:
+              summary: Path parameter type mismatch
+              value:
+                type: "about:blank"
+                status: 400
+                title: "不正なリクエスト"
+                detail: "パラメータ id の値 abc が不正です"
+                instance: "/api/expenses/abc"
 
     NotFound:
       description: Resource not found
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -427,13 +462,14 @@ components:
               value:
                 type: "about:blank"
                 status: 404
-                title: "Not Found"
-                detail: "Expense with id 999 not found"
+                title: "リソースが見つかりません"
+                detail: "経費ID 999 が見つかりません"
+                instance: "/api/expenses/999"
 
     Conflict:
       description: Invalid state transition or business rule violation
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -442,13 +478,13 @@ components:
               value:
                 type: "about:blank"
                 status: 409
-                title: "Invalid State Transition"
+                title: "無効な状態遷移"
                 detail: "Cannot update expense with status APPROVED"
 
     InternalServerError:
       description: Unexpected server error
       content:
-        application/json:
+        application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
           examples:
@@ -457,5 +493,21 @@ components:
               value:
                 type: "about:blank"
                 status: 500
-                title: "Internal Server Error"
-                detail: "An unexpected error occurred"
+                title: "サーバー内部エラー"
+                detail: "予期しないエラーが発生しました"
+
+    UnsupportedMediaType:
+      description: Content-Type of the request body is not application/json
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          examples:
+            unsupportedMediaType:
+              summary: Unsupported media type
+              value:
+                type: "about:blank"
+                status: 415
+                title: "サポートされていないメディアタイプ"
+                detail: "Content-Type は application/json を指定してください"
+                instance: "/api/expenses"
