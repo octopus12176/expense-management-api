@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<!-- 親POMで管理されないため明示する。Java 25は0.8.14以降で正式対応 -->
+		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -148,6 +150,34 @@
 									<artifactId>lombok</artifactId>
 								</path>
 							</annotationProcessorPaths>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<!-- 既定のverifyではなくtestに紐付け、./mvnw testだけでもレポートを確認できるようにする -->
+					<execution>
+						<id>report</id>
+						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+						<configuration>
+							<!-- HTMLは閲覧用、XMLはCIでのカバレッジ集計ツール連携用 -->
+							<formats>
+								<format>HTML</format>
+								<format>XML</format>
+							</formats>
 						</configuration>
 					</execution>
 				</executions>
