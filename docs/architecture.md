@@ -45,6 +45,33 @@
 - **例外処理**: グローバルな例外ハンドラーで統一的に処理
 - **ステートレス設計**: 各操作は独立し、前の操作に依存しない
 
+### 2.3 API仕様の閲覧（Swagger UI）
+
+#### 導入理由
+
+- **仕様の可読性**: `openapi.yaml`をブラウザ上でエンドポイント・スキーマ・エラーレスポンスの一覧として閲覧できる
+- **ブラウザからの動作確認**: フロントエンドはスコープ外のため、「Try it out」からcurlなしでAPIを呼び出せる
+- **利用者の入口**: アプリケーション起動後、すぐにAPIの仕様確認と試行ができる
+
+Swagger UIは仕様の閲覧・試行のための手段であり、実装が仕様に準拠していることは保証しない。準拠の確認はテストで行う。
+
+#### 方式
+
+API Firstの方針に従い、手書きの`openapi.yaml`（API仕様の正本）をSwagger UIで表示する。コードからの仕様の自動生成は行わない。
+
+- `pom.xml`の`maven-resources-plugin`でビルド時にルートの`openapi.yaml`を`classpath:/static/openapi.yaml`へコピーする。正本の配置はルートのまま変えない
+- Swagger UI本体はwebjar（`org.webjars:swagger-ui`）で取り込み、`src/main/resources/static/swagger-ui.html`から`/openapi.yaml`を読み込む
+- `webjars-locator-lite`により、HTMLからはバージョン番号なしのパス（`/webjars/swagger-ui/...`）で参照する。バージョンの記載を`pom.xml`に一元化するため
+- アクセス先: `http://localhost:8080/swagger-ui.html`
+
+#### 検討した代替案
+
+| 案 | 不採用理由 |
+|---|---|
+| springdocでコードから仕様を自動生成して表示 | 正本がコードに移りAPI Firstの方針と矛盾する。`openapi.yaml`と同等の説明・例・エラーレスポンスを出すにはコントローラへ大量のアノテーションが必要となり、仕様を二重管理することになる |
+| springdocで`openapi.yaml`を表示し、自動生成も残す | `/v3/api-docs`にコード由来の別の仕様が公開され、正本が2つある状態になる |
+| springdocで自動生成のみ無効化（`springdoc.api-docs.enabled=false`） | springdoc 3.3.0ではSwagger UIの自動設定も無効化され、404となった（動作確認済み）。回避にはspringdoc内部のBeanを自前で定義する必要があり、バージョンアップ時に壊れるリスクがある |
+
 ---
 
 ## 3. パッケージ構成
