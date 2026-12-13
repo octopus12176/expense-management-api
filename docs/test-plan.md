@@ -614,6 +614,17 @@ JaCoCoはテスト実行時に自動でカバレッジを計測し、`test`フ�
 
 Lombokの生成コードは`lombok.config`の設定により計測対象から除外される。
 
+### 8.4 CIでのテスト実行
+
+GitHub Actions（`.github/workflows/ci.yml`）が、mainへのPR作成・更新時とmainへのpush時に`./mvnw verify`を実行する。CIの成功はmainへのマージ条件である。
+
+実行結果は成否に関わらず、ワークフロー実行画面のArtifactsに14日間保存される。
+
+| Artifact名 | 内容 |
+|------|------|
+| `test-results` | `target/surefire-reports/`（テスト結果） |
+| `coverage-report` | `target/site/jacoco/`（カバレッジレポート） |
+
 ---
 
 ## 9. カバレッジ
