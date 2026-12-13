@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  # 既定のアクティビティ（opened / synchronize / reopened）でPR作成・更新時に実行する
+  pull_request:
+    branches: [main]
+  # マージ後のmainが壊れていないことを確認する
+  push:
+    branches: [main]
+
+# GITHUB_TOKENの権限を最小化する（チェックアウトに必要な読み取りのみ）
+permissions:
+  contents: read
+
+jobs:
+  # ジョブIDはブランチ保護の必須ステータスチェック名として参照されるため、変更時はRulesetも更新する
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # タグ付け替えによるサプライチェーン攻撃を防ぐため、アクションはコミットSHAで固定する（更新はDependabotが行う）
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          # ~/.m2/repository と Maven Wrapperのディストリビューションをキャッシュする
+          cache: maven
+
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+
+      # テスト失敗時はtestフェーズで停止し、同フェーズに紐付くJaCoCoのreportが実行されないため個別に生成する。
+      # @report はpom.xmlの実行ID「report」の設定（HTML・XML出力）を再利用する指定
+      - name: Generate coverage report on test failure
+        if: failure()
+        run: ./mvnw -B -ntp jacoco:report@report
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 14
