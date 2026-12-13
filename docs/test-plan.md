@@ -596,20 +596,23 @@ class ExpenseServiceTest {
 
 # 特定のメソッドのテストを実行
 ./mvnw test -Dtest=ExpenseServiceTest#testCreateExpense
-
-# カバレッジレポート生成
-./mvnw clean test jacoco:report
 ```
 
 ### 8.3 カバレッジ確認
 
-```bash
-# テスト実行とカバレッジ計測
-./mvnw clean test jacoco:report
+JaCoCoはテスト実行時に自動でカバレッジを計測し、`test`フェーズの完了時にレポートを生成する。カバレッジ専用のコマンドは不要。
 
-# レポートはターゲットディレクトリに生成
-# target/site/jacoco/index.html をブラウザで開く
+```bash
+# テスト実行（カバレッジ計測とレポート生成を含む）
+./mvnw clean test
 ```
+
+| 出力 | 用途 |
+|------|------|
+| `target/site/jacoco/index.html` | ブラウザで開いて閲覧する |
+| `target/site/jacoco/jacoco.xml` | CIのカバレッジ集計ツールに渡す |
+
+Lombokの生成コードは`lombok.config`の設定により計測対象から除外される。
 
 ---
 
